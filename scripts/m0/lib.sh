@@ -21,7 +21,7 @@ LLAVERO_GH="$(cfg .llavero.token_github)"
 REGISTROS="${FABRICA_REGISTROS:-$HOME/software-factory/registros}"
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'ESTADO_SALIDA=$?; rm -rf "$TMP"; exit "$ESTADO_SALIDA"' EXIT
 
 FALLOS=0
 PENDIENTES=0

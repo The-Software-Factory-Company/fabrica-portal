@@ -3,6 +3,8 @@
 # Reglas: las claves se leen del Llavero de macOS (ADR-041) y nunca se muestran,
 # no se escriben en archivos ni se pasan como argumentos de la línea de comandos.
 # No se usa la sesión de gh del equipo (regla 8 de la fábrica).
+# Las variables que aquí parecen sin uso las usan los scripts que cargan este archivo.
+# shellcheck disable=SC2034
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -27,6 +29,16 @@ ok()        { printf '  OK         %s\n' "$*"; }
 fallo()     { printf '  FALLO      %s\n' "$*"; FALLOS=$((FALLOS + 1)); }
 pendiente() { printf '  PENDIENTE  %s\n' "$*"; PENDIENTES=$((PENDIENTES + 1)); }
 info()      { printf '  ·          %s\n' "$*"; }
+
+# verifica «texto si se cumple» «texto si no» orden [argumentos...]
+verifica() {
+  local si="$1" no="$2"; shift 2
+  if "$@" >/dev/null 2>&1; then ok "$si"; else fallo "$no"; fi
+}
+verifica_o_pendiente() {
+  local si="$1" no="$2"; shift 2
+  if "$@" >/dev/null 2>&1; then ok "$si"; else pendiente "$no"; fi
+}
 seccion()   { printf '\n== %s\n' "$*"; }
 
 # Copia toda la salida a un registro con fecha (la evidencia la genera el script).
@@ -117,6 +129,8 @@ regla_deseada() {
 }
 
 # ¿Contiene REAL todo lo de DESEADO, con los mismos valores? (sin comparar subcadenas)
+# Las variables $deseado y $real son de jq, no del shell.
+# shellcheck disable=SC2016
 JQ_SUBCONJUNTO='
 def sub($a; $b):
   if ($a|type) == "object" then

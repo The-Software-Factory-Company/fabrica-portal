@@ -2,6 +2,7 @@
 # M0: deja el repositorio y el equipo en el estado deseado. Idempotente (C10):
 # si todo ya está como debe, no cambia nada y lo deja escrito en el registro.
 # Uso: scripts/m0/preparar.sh
+# shellcheck source=scripts/m0/lib.sh
 source "$(dirname "$0")/lib.sh"
 registro_iniciar preparar
 CAMBIOS=0

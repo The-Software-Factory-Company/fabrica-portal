@@ -3,6 +3,7 @@
 # lo que GitHub tiene que rechazar (C3): push directo, borrado de la rama y fusión sin
 # la CI en verde. Las ramas y los PR de prueba se cierran y se borran al terminar.
 # Uso: scripts/m0/comprobar.sh
+# shellcheck source=scripts/m0/lib.sh
 source "$(dirname "$0")/lib.sh"
 registro_iniciar comprobar
 exigir_token
@@ -13,7 +14,7 @@ APP="$(cfg .proteccion.app_check_ci)"
 seccion "Token de GitHub (ADR-039)"
 gh_api GET "/repos/$ORG/$REPO"
 if [[ "$HTTP" == 200 ]]; then ok "alcanza $ORG/$REPO"; else fallo "no alcanza $ORG/$REPO (HTTP $HTTP)"; registro_cerrar; exit 1; fi
-jq -e '.permissions.admin == true' "$TMP/cuerpo" >/dev/null && ok "tiene Administration en el repositorio" || fallo "no tiene Administration"
+verifica "tiene Administration en el repositorio" "no tiene Administration" jq -e '.permissions.admin == true' "$TMP/cuerpo"
 CADUCA="$(grep -i '^github-authentication-token-expiration:' "$TMP/cabeceras" | cut -d' ' -f2- | tr -d '\r' || true)"
 if [[ -n "$CADUCA" ]]; then
   ok "caduca: $CADUCA"
@@ -30,17 +31,17 @@ done < <(jq -r '.repos_fuera_de_alcance[]' "$CONFIG")
 
 seccion "Configuración del repositorio"
 gh_api GET "/repos/$ORG/$REPO"
-[[ "$(jq -r .visibility "$TMP/cuerpo")" == public ]] && ok "público (ADR-029)" || fallo "no es público"
-jq -e '.security_and_analysis.secret_scanning.status == "enabled"' "$TMP/cuerpo" >/dev/null \
-  && ok "búsqueda de secretos activada" || fallo "búsqueda de secretos no activada"
-jq -e '.security_and_analysis.secret_scanning_push_protection.status == "enabled"' "$TMP/cuerpo" >/dev/null \
-  && ok "bloqueo de subidas con secretos activado" || fallo "bloqueo de subidas con secretos no activado"
+verifica "público (ADR-029)" "no es público" test "$(jq -r .visibility "$TMP/cuerpo")" = public
+verifica "búsqueda de secretos activada" "búsqueda de secretos no activada" \
+  jq -e '.security_and_analysis.secret_scanning.status == "enabled"' "$TMP/cuerpo"
+verifica "bloqueo de subidas con secretos activado" "bloqueo de subidas con secretos no activado" \
+  jq -e '.security_and_analysis.secret_scanning_push_protection.status == "enabled"' "$TMP/cuerpo"
 gh_api GET "/repos/$ORG/$REPO/actions/permissions/workflow"
-jq -e '.default_workflow_permissions == "read" and .can_approve_pull_request_reviews == false' "$TMP/cuerpo" >/dev/null \
-  && ok "GITHUB_TOKEN de Actions: solo lectura, sin aprobar PR" || fallo "permisos del GITHUB_TOKEN distintos de los decididos"
+verifica "GITHUB_TOKEN de Actions: solo lectura, sin aprobar PR" "permisos del GITHUB_TOKEN distintos de los decididos" \
+  jq -e '.default_workflow_permissions == "read" and .can_approve_pull_request_reviews == false' "$TMP/cuerpo"
 while read -r NOMBRE; do
   gh_api GET "/repos/$ORG/$REPO/actions/secrets/$NOMBRE"
-  [[ "$HTTP" == 200 ]] && ok "secreto $NOMBRE presente" || pendiente "secreto $NOMBRE ausente"
+  verifica_o_pendiente "secreto $NOMBRE presente" "secreto $NOMBRE ausente" test "$HTTP" = 200
 done < <(jq -r '.secretos_actions | keys[]' "$CONFIG")
 
 seccion "Protección de $RAMA"
@@ -48,14 +49,17 @@ buscar_regla || true
 if [[ -z "$REGLA_ID" ]]; then fallo "no existe el conjunto de reglas"; registro_cerrar; exit 1; fi
 gh_api GET "/repos/$ORG/$REPO/rulesets/$REGLA_ID"
 ANTES="$(cuerpo)"
-coincide_regla "$ANTES" && ok "conjunto de reglas en el estado deseado (id $REGLA_ID)" || fallo "el conjunto de reglas no coincide con el deseado"
+verifica "conjunto de reglas en el estado deseado (id $REGLA_ID)" "el conjunto de reglas no coincide con el deseado" coincide_regla "$ANTES"
 gh_api GET "/repos/$ORG/$REPO/rules/branches/$RAMA"
 REGLAS_EFECTIVAS="$(jq -r '[.[].type] | sort | join(", ")' "$TMP/cuerpo")"
 info "reglas que GitHub aplica hoy a $RAMA: $REGLAS_EFECTIVAS"
-jq -e --arg c "$CHECK" --argjson a "$APP" \
+# $c y $a son variables de jq, no del shell.
+# shellcheck disable=SC2016
+verifica "check obligatorio «$CHECK» con origen fijado en la app $APP (GitHub Actions)" \
+  "el check «$CHECK» no es obligatorio o no tiene el origen fijado" \
+  jq -e --arg c "$CHECK" --argjson a "$APP" \
   '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context == $c and .integration_id == $a)] | length == 1' \
-  "$TMP/cuerpo" >/dev/null && ok "check obligatorio «$CHECK» con origen fijado en la app $APP (GitHub Actions)" \
-  || fallo "el check «$CHECK» no es obligatorio o no tiene el origen fijado"
+  "$TMP/cuerpo"
 
 # --- C3: intentos que GitHub debe rechazar -------------------------------------
 TRABAJO="$TMP/trabajo"
@@ -102,9 +106,9 @@ intentar_fusion() { # $1 = PR, $2 = SHA. Debe fallar.
 
 # Espera a que termine la CI de un commit. Deja la conclusión en $CONCLUSION.
 esperar_ci() { # $1 = SHA
-  local i
+  local _
   CONCLUSION=""
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     gh_api GET "/repos/$ORG/$REPO/actions/runs?head_sha=$1&event=pull_request"
     CONCLUSION="$(jq -r '[.workflow_runs[] | select(.status == "completed")][0].conclusion // empty' "$TMP/cuerpo")"
     [[ -n "$CONCLUSION" ]] && return 0
@@ -131,8 +135,8 @@ if abrir_pr "$RAMA_A" "Prueba C3c $SELLO: fusión sin CI"; then
     sleep 5
     gh_api GET "/repos/$ORG/$REPO/pulls/$PR_A"
     ESTADO="$(jq -r .mergeable_state "$TMP/cuerpo")"
-    [[ "$ESTADO" == clean ]] && ok "con la CI en verde, GitHub lo marca como fusionable (mergeable_state=clean); no se fusiona" \
-      || info "con la CI en verde, mergeable_state=$ESTADO"
+    if [[ "$ESTADO" == clean ]]; then ok "con la CI en verde, GitHub lo marca como fusionable (mergeable_state=clean); no se fusiona"
+    else info "con la CI en verde, mergeable_state=$ESTADO"; fi
   else
     fallo "la CI del PR de contraste no terminó en verde (conclusión: ${CONCLUSION:-sin terminar})"
   fi
@@ -147,7 +151,7 @@ git -C "$TRABAJO" commit -q -am "Prueba C3d $SELLO: configuración rota para que
 if abrir_pr "$RAMA_B" "Prueba C3d $SELLO: CI en rojo"; then
   PR_B="$PR"; SHA_B="$SHA"
   if esperar_ci "$SHA_B"; then
-    [[ "$CONCLUSION" == failure ]] && ok "la CI falló, como se buscaba" || fallo "la CI terminó con «$CONCLUSION», no en rojo"
+    verifica "la CI falló, como se buscaba" "la CI terminó con «$CONCLUSION», no en rojo" test "$CONCLUSION" = failure
   else
     fallo "la CI no terminó a tiempo"
   fi
@@ -163,6 +167,6 @@ else
   fallo "el conjunto de reglas cambió durante la comprobación"
 fi
 gh_api GET "/repos/$ORG/$REPO/branches/$RAMA"
-[[ "$(jq -r .commit.sha "$TMP/cuerpo")" == "$MAIN_ANTES" ]] && ok "$RAMA sigue en ${MAIN_ANTES:0:7}" || fallo "$RAMA cambió"
+verifica "$RAMA sigue en ${MAIN_ANTES:0:7}" "$RAMA cambió" test "$(jq -r .commit.sha "$TMP/cuerpo")" = "$MAIN_ANTES"
 
 registro_cerrar

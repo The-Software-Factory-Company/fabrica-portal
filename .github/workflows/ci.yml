@@ -1,5 +1,5 @@
-# CI mínima de M0. Su job se llama «ci», que es el check obligatorio de main.
-# M2 la amplía (build, tipos, pruebas, secretos y dependencias) sin cambiar ese nombre.
+# Minimal CI from M0. Its job is called "ci", which is the required check on main.
+# M2 extends it (build, types, tests, secrets and dependencies) without renaming it.
 name: ci
 on:
   pull_request:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Configuración válida
+      - name: Valid configuration
         run: jq -e '.organizacion and .repositorio and .proteccion.check_ci == "ci"' fabrica.config.json
-      - name: Scripts sin errores (shellcheck)
-        run: shellcheck -x scripts/m0/*.sh scripts/hooks/*.sh
+      - name: Shell scripts without errors (shellcheck)
+        run: shellcheck -x scripts/*.sh scripts/m0/*.sh scripts/db/*.sh scripts/hooks/*.sh

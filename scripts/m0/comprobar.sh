@@ -18,8 +18,13 @@ verifica "tiene Administration en el repositorio" "no tiene Administration" jq -
 CADUCA="$(grep -i '^github-authentication-token-expiration:' "$TMP/cabeceras" | cut -d' ' -f2- | tr -d '\r' || true)"
 if [[ -n "$CADUCA" ]]; then
   ok "caduca: $CADUCA"
-  SEG="$(( $(date -j -f '%Y-%m-%d %H:%M:%S %z' "$CADUCA" +%s 2>/dev/null || echo 0) - $(date +%s) ))"
-  if (( SEG < 7 * 86400 )); then pendiente "quedan menos de 7 días: renovar el token (README)"; fi
+  # GitHub da la fecha como «AAAA-MM-DD HH:MM:SS UTC».
+  if FIN="$(TZ=UTC date -j -f '%Y-%m-%d %H:%M:%S' "${CADUCA% UTC}" +%s 2>/dev/null)"; then
+    DIAS="$(( (FIN - $(date +%s)) / 86400 ))"
+    if (( DIAS < 7 )); then pendiente "quedan $DIAS días: renovar el token (README)"; else ok "quedan $DIAS días"; fi
+  else
+    fallo "no se pudo interpretar la fecha de caducidad «${CADUCA}»"
+  fi
 else
   fallo "GitHub no informa de caducidad: el token debería caducar a los 30 días (ADR-039)"
 fi
@@ -55,8 +60,8 @@ REGLAS_EFECTIVAS="$(jq -r '[.[].type] | sort | join(", ")' "$TMP/cuerpo")"
 info "reglas que GitHub aplica hoy a $RAMA: $REGLAS_EFECTIVAS"
 # $c y $a son variables de jq, no del shell.
 # shellcheck disable=SC2016
-verifica "check obligatorio «$CHECK» con origen fijado en la app $APP (GitHub Actions)" \
-  "el check «$CHECK» no es obligatorio o no tiene el origen fijado" \
+verifica "check obligatorio «${CHECK}» con origen fijado en la app $APP (GitHub Actions)" \
+  "el check «${CHECK}» no es obligatorio o no tiene el origen fijado" \
   jq -e --arg c "$CHECK" --argjson a "$APP" \
   '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context == $c and .integration_id == $a)] | length == 1' \
   "$TMP/cuerpo"
@@ -151,7 +156,7 @@ git -C "$TRABAJO" commit -q -am "Prueba C3d $SELLO: configuración rota para que
 if abrir_pr "$RAMA_B" "Prueba C3d $SELLO: CI en rojo"; then
   PR_B="$PR"; SHA_B="$SHA"
   if esperar_ci "$SHA_B"; then
-    verifica "la CI falló, como se buscaba" "la CI terminó con «$CONCLUSION», no en rojo" test "$CONCLUSION" = failure
+    verifica "la CI falló, como se buscaba" "la CI terminó con «${CONCLUSION}», no en rojo" test "$CONCLUSION" = failure
   else
     fallo "la CI no terminó a tiempo"
   fi

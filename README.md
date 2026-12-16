@@ -49,7 +49,7 @@ Cada PR abierto desde una rama de este repositorio por un autor de `preview.allo
 
 | Comando | Qué hace |
 |---|---|
-| `npm run preview:setup` | Deja el Mac listo: Podman 6.2 o posterior, la máquina `fabrica-preview` y la contraseña de prueba. Comprueba que el token del sondeo está en el Llavero. Si ya está todo, no cambia nada |
+| `npm run preview:setup` | Deja el Mac listo: Podman 6.2 o posterior, la máquina `fabrica-preview` (con 30 GiB de disco, ADR-079) y la contraseña de prueba. Con `-- --recreate`, borra la máquina y sus entornos y la crea de nuevo; el sondeo vuelve a crear los entornos. Comprueba que el token del sondeo está en el Llavero. Si ya está todo, no cambia nada |
 | `npm run preview:once` | Una vuelta del sondeo desde esta copia de trabajo |
 | `npm run preview:isolation -- <pr>` | Repite la prueba de aislamiento de un entorno |
 | `npm run preview:check -- <pr>` | Comprueba C5: el enlace está en el PR y el entorno deja entrar al propietario |

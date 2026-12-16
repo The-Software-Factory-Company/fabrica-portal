@@ -2,11 +2,20 @@
   "organization": "The-Software-Factory-Company",
   "repository": "fabrica-portal",
   "main_branch": "main",
-  "repos_out_of_scope": ["fabrica-docs"],
+  "repos_out_of_scope": [
+    "fabrica-docs"
+  ],
   "protection": {
     "ruleset_name": "proteccion-main",
     "required_approvals": 0,
-    "required_checks": ["ci", "build", "typecheck", "test", "secrets", "dependencies"],
+    "required_checks": [
+      "ci",
+      "build",
+      "typecheck",
+      "test",
+      "secrets",
+      "dependencies"
+    ],
     "checks_app_id": 15368
   },
   "actions_secrets": {},
@@ -20,7 +29,10 @@
   },
   "preview": {
     "machine": "fabrica-preview",
-    "allowed_authors": ["manicho"],
+    "disk_gib": 30,
+    "allowed_authors": [
+      "manicho"
+    ],
     "max_environments": 3,
     "poll_interval_seconds": 60,
     "port_base": 41000,

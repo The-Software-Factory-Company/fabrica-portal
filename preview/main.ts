@@ -232,7 +232,7 @@ async function main(): Promise<void> {
     const found = await github.findComment(pr);
     const url = found ? previewUrlFrom(found.body) : null;
     const result = url
-      ? await safariLogin(url, await ownerEmail(), await requireKey(config, config.keychainOwnerPassword))
+      ? await safariLogin(url, config.ownerEmail, await requireKey(config, config.keychainOwnerPassword))
       : { passed: false, lines: [`  FALLO      sin enlace en el PR #${pr}`] };
     const file = await writeCheckLog(config, "safari", pr, result.lines, result.passed);
     for (const line of result.lines) log(line.trim());

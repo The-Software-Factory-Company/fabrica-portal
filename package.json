@@ -18,7 +18,12 @@
     "db:setup": "scripts/db/setup.sh",
     "db:migrate": "scripts/db/with-env.sh node scripts/db/migrate.ts",
     "db:migrate:test": "scripts/db/with-env.sh --test node scripts/db/migrate.ts",
-    "owner:create": "scripts/create-owner.sh"
+    "owner:create": "scripts/create-owner.sh",
+    "preview:setup": "scripts/preview/setup.sh",
+    "preview:once": "node preview/main.ts --once",
+    "preview:isolation": "node preview/main.ts --isolation",
+    "preview:check": "node preview/main.ts --check",
+    "preview:agent": "scripts/preview/install-agent.sh"
   },
   "dependencies": {
     "kysely": "0.29.9",

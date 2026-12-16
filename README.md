@@ -1,6 +1,6 @@
 # fabrica-portal
 
-Portal de proyectos de la fábrica de software: el cliente conversa con un agente analista, el propietario aprueba y los agentes construyen. Estado: MVP, esqueleto del portal (M1) y CI (M2).
+Portal de proyectos de la fábrica de software: el cliente conversa con un agente analista, el propietario aprueba y los agentes construyen. Estado: MVP, esqueleto del portal (M1), CI y entornos de prueba (M2).
 
 Durante el MVP el portal corre en local; GitHub (protección de `main`, CI y constructor) y la API de Claude son lo único en la nube.
 
@@ -38,6 +38,28 @@ Cada PR pasa seis checks, todos obligatorios para fusionar en `main` (`.github/w
 | `dependencies` | Que el PR no añada dependencias con vulnerabilidades conocidas ni con licencias fuera de la lista (`.github/dependency-review-config.yml`) |
 
 Las acciones de terceros van fijadas por SHA.
+
+## Entornos de prueba (M2)
+
+Cada PR abierto desde una rama de este repositorio por un autor de `preview.allowed_authors` (`fabrica.config.json`) se despliega en un contenedor de Podman en el Mac, con su propia base de datos limpia. El enlace aparece en un comentario del PR, que se actualiza en cada cambio. El Mac no es un runner de GitHub: un sondeo consulta los PR cada 60 s.
+
+- **Aislamiento.** Una máquina de Podman propia (`fabrica-preview`), rootless y sin carpetas del Mac. Cada entorno va en una red interna sin salida al Mac ni a internet. Solo un reenviador publica el portal, y solo en `127.0.0.1`. Ningún secreto del Llavero entra en los contenedores. Antes de anunciar un entorno, el sondeo entra en él como propietario y comprueba su aislamiento, y deja un registro en `$FABRICA_REGISTROS/M2/`.
+- **Límites.** Tres entornos como máximo: si hace falta otro, se para el del push más antiguo. Se construye de uno en uno.
+- **Entrar.** Con el correo del propietario y la contraseña de prueba del Llavero (servicio `fabrica-preview-owner-password`), que no es la del portal local.
+
+| Comando | Qué hace |
+|---|---|
+| `npm run preview:setup` | Deja el Mac listo: Podman 6.2 o posterior, la máquina `fabrica-preview` y la contraseña de prueba. Comprueba que el token del sondeo está en el Llavero. Si ya está todo, no cambia nada |
+| `npm run preview:once` | Una vuelta del sondeo desde esta copia de trabajo |
+| `npm run preview:isolation -- <pr>` | Repite la prueba de aislamiento de un entorno |
+| `npm run preview:check -- <pr>` | Comprueba C5: el enlace está en el PR y el entorno deja entrar al propietario |
+| `npm run preview:agent` | Instala el agente de launchd que ejecuta el sondeo desde un clon de `main` en `~/Code/fabrica/preview-runner`. Cuando `main` avanza, se actualiza y se reinicia solo. Con `-- --uninstall` lo quita |
+
+El sondeo usa su propio token (ADR-063), distinto del de la fábrica. Para crearlo, en GitHub: *Settings → Developer settings → Fine-grained tokens → Generate new token*. Propietario del recurso: la organización; repositorio: solo este; permisos: *Pull requests*, lectura y escritura (*Metadata*, lectura, se añade solo); caducidad: 30 días. Se guarda en el Llavero, y `security` pide el valor sin que quede en el historial:
+
+```sh
+security add-generic-password -U -a fabrica -s fabrica-preview-token -w
+```
 
 ## El portal (M1)
 

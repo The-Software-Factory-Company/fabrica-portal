@@ -83,9 +83,9 @@ export class Environments {
 
   async destroy(pr: number): Promise<void> {
     const n = names(pr);
-    await this.podman.succeeds(["rm", "-f", "-t", "5", n.forwarder, n.app, n.db]);
-    await this.podman.succeeds(["network", "rm", "-f", n.network]);
+    await this.destroyContainers(pr);
     await this.podman.succeeds(["image", "rm", "-f", n.image]);
+    await this.prune();
     await rm(this.sourceDir(pr), { recursive: true, force: true });
   }
 
@@ -179,6 +179,7 @@ export class Environments {
     const forwarderImage = await step("reenvío", () => this.ensureForwarderImage());
 
     await this.destroyContainers(pr);
+    await this.prune();
     const dbPassword = randomBytes(24).toString("base64url");
     const pgEnv = ["-e", `PGHOST=${n.db}`, "-e", "PGUSER=fabrica_portal", "-e", "PGDATABASE=fabrica_portal"];
     await step("base de datos", async () => {
@@ -316,9 +317,20 @@ export class Environments {
     return this.url(pr);
   }
 
+  /**
+   * The machine only holds preview environments (ADR-066), so anything unused is a leftover:
+   * intermediate build layers, the image a rebuild left untagged, and data volumes of
+   * removed databases.
+   */
+  private async prune(): Promise<void> {
+    await this.podman.succeeds(["image", "prune", "-f"]);
+    await this.podman.succeeds(["volume", "prune", "-f"]);
+  }
+
   private async destroyContainers(pr: number): Promise<void> {
     const n = names(pr);
-    await this.podman.succeeds(["rm", "-f", "-t", "5", n.forwarder, n.app, n.db]);
+    // -v also removes the anonymous volume where the PostgreSQL image keeps its data.
+    await this.podman.succeeds(["rm", "-f", "-v", "-t", "5", n.forwarder, n.app, n.db]);
     await this.podman.succeeds(["network", "rm", "-f", n.network]);
   }
 

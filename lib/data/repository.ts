@@ -1,7 +1,14 @@
 // Queries and validation for projects and requests. Framework-free and without session
 // checks, so it can be tested directly; the app reaches it only through lib/data/portal.ts.
 import type { Kysely } from "kysely";
-import { type Database, type Project, REQUEST_KINDS, type Request, type RequestKind } from "../db/schema.ts";
+import {
+  type Database,
+  PROJECT_REQUEST_KINDS,
+  type Project,
+  REQUEST_KINDS,
+  type Request,
+  type RequestKind,
+} from "../db/schema.ts";
 
 export const LIMITS = { name: 120, title: 200, text: 10_000 } as const;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,19 +24,22 @@ export function isRequestKind(value: unknown): value is RequestKind {
 }
 
 export type ProjectInput = { name: string; description: string };
+export type NewProjectInput = { name: string; body: string };
 export type RequestInput = { projectId: string; kind: RequestKind; title: string; body: string };
 
 // Error messages are shown to the user, so they are in Spanish (ADR-050).
-export function validateProject(raw: { name: unknown; description: unknown }): ValidationResult<ProjectInput> {
+/** The form that creates a project together with its "new project" request (ADR-075). */
+export function validateNewProject(raw: { name: unknown; body: unknown }): ValidationResult<NewProjectInput> {
   const name = String(raw.name ?? "").trim();
-  const description = String(raw.description ?? "").trim();
+  const body = String(raw.body ?? "").trim();
   const errors: Record<string, string> = {};
   if (!name) errors.name = "Escribe un nombre.";
   else if (name.length > LIMITS.name) errors.name = `Máximo ${LIMITS.name} caracteres.`;
-  if (description.length > LIMITS.text) errors.description = `Máximo ${LIMITS.text} caracteres.`;
-  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: { name, description } };
+  if (body.length > LIMITS.text) errors.body = `Máximo ${LIMITS.text} caracteres.`;
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: { name, body } };
 }
 
+/** A request inside an existing project: a change or a bug, never a new project (ADR-075). */
 export function validateRequest(raw: {
   projectId: unknown;
   kind: unknown;
@@ -42,6 +52,8 @@ export function validateRequest(raw: {
   const errors: Record<string, string> = {};
   if (!isUuid(projectId)) errors.projectId = "Proyecto no válido.";
   if (!isRequestKind(raw.kind)) errors.kind = "Elige el tipo de petición.";
+  else if (!(PROJECT_REQUEST_KINDS as readonly string[]).includes(raw.kind))
+    errors.kind = "Un proyecto nuevo se pide desde la página de proyectos.";
   if (!title) errors.title = "Escribe un título.";
   else if (title.length > LIMITS.title) errors.title = `Máximo ${LIMITS.title} caracteres.`;
   if (body.length > LIMITS.text) errors.body = `Máximo ${LIMITS.text} caracteres.`;
@@ -55,6 +67,23 @@ export async function insertProject(db: Kysely<Database>, input: ProjectInput): 
     .values({ name: input.name, description: input.description })
     .returningAll()
     .executeTakeFirstOrThrow();
+}
+
+/** Creates the project and its "new project" request in one transaction (ADR-075). */
+export async function insertNewProject(
+  db: Kysely<Database>,
+  input: NewProjectInput,
+): Promise<{ project: Project; request: Request }> {
+  return db.transaction().execute(async (trx) => {
+    const project = await insertProject(trx, { name: input.name, description: "" });
+    const request = await insertRequest(trx, {
+      projectId: project.id,
+      kind: "new_project",
+      title: input.name,
+      body: input.body,
+    });
+    return { project, request };
+  });
 }
 
 export async function selectProjects(db: Kysely<Database>): Promise<Project[]> {

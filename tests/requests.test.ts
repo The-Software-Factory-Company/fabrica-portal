@@ -1,15 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  insertNewProject,
   insertProject,
   insertRequest,
   selectProject,
   selectProjects,
   selectRequest,
   selectRequestsByProject,
-  validateProject,
+  validateNewProject,
   validateRequest,
 } from "../lib/data/repository.ts";
-import { REQUEST_KINDS } from "../lib/db/schema.ts";
+import { PROJECT_REQUEST_KINDS, REQUEST_KINDS } from "../lib/db/schema.ts";
 import { db, resetDatabase } from "./helpers/db.ts";
 
 beforeEach(resetDatabase);
@@ -27,22 +28,54 @@ describe("projects", () => {
     expect(await selectProject(db, first.id)).toMatchObject({ name: "Portal" });
   });
 
-  it("validates the form", () => {
-    expect(validateProject({ name: "  ", description: "" })).toMatchObject({ ok: false });
-    expect(validateProject({ name: "x".repeat(121), description: "" })).toMatchObject({ ok: false });
-    expect(validateProject({ name: " Portal ", description: null })).toEqual({
-      ok: true,
-      value: { name: "Portal", description: "" },
-    });
-  });
-
   it("returns nothing for an id that is not a UUID instead of failing", async () => {
     expect(await selectProject(db, "not-a-uuid")).toBeUndefined();
   });
 });
 
+describe("new projects (ADR-075)", () => {
+  it("validates the form", () => {
+    expect(validateNewProject({ name: "  ", body: "" })).toMatchObject({
+      ok: false,
+      errors: { name: expect.any(String) },
+    });
+    expect(validateNewProject({ name: "x".repeat(121), body: "" })).toMatchObject({ ok: false });
+    expect(validateNewProject({ name: "P", body: "x".repeat(10_001) })).toMatchObject({ ok: false });
+    expect(validateNewProject({ name: " Tienda ", body: null })).toEqual({
+      ok: true,
+      value: { name: "Tienda", body: "" },
+    });
+  });
+
+  it("creates the project and its new project request together", async () => {
+    const { project, request } = await insertNewProject(db, { name: "Tienda", body: "Una tienda en línea" });
+    expect(project).toMatchObject({ name: "Tienda", description: "" });
+    expect(request).toMatchObject({
+      project_id: project.id,
+      kind: "new_project",
+      title: "Tienda",
+      body: "Una tienda en línea",
+      status: "submitted",
+    });
+    expect(await selectRequestsByProject(db, project.id)).toHaveLength(1);
+  });
+
+  it("allows only one new project request per project, also in the database", async () => {
+    const { project } = await insertNewProject(db, { name: "Tienda", body: "" });
+    expect(validateRequest({ projectId: project.id, kind: "new_project", title: "Otra", body: "" })).toMatchObject({
+      ok: false,
+      errors: { kind: expect.any(String) },
+    });
+    await expect(
+      insertRequest(db, { projectId: project.id, kind: "new_project", title: "Otra", body: "" }),
+    ).rejects.toThrow(/requests_one_new_project_idx/);
+    await insertRequest(db, { projectId: project.id, kind: "change", title: "Cambio", body: "" });
+    expect(await selectRequestsByProject(db, project.id)).toHaveLength(2);
+  });
+});
+
 describe("requests (C2: the three kinds)", () => {
-  it.each(REQUEST_KINDS)("creates a request of kind %s", async (kind) => {
+  it.each(PROJECT_REQUEST_KINDS)("creates a request of kind %s inside a project", async (kind) => {
     const project = await newProject();
     const result = validateRequest({ projectId: project.id, kind, title: `Petición ${kind}`, body: "Detalle" });
     expect(result.ok).toBe(true);

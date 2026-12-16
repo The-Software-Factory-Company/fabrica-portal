@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import { NO_MIGRATIONS } from "kysely/migration";
 import { afterAll, describe, expect, it } from "vitest";
 import { createMigrator } from "../lib/db/migrate.ts";
 import { db } from "./helpers/db.ts";
@@ -21,7 +22,7 @@ describe("migrations (ADR-051)", () => {
     const migrator = createMigrator(db);
     expect(await publicTables()).toEqual(TABLES);
 
-    const down = await migrator.migrateDown();
+    const down = await migrator.migrateTo(NO_MIGRATIONS);
     expect(down.error).toBeUndefined();
     expect(await publicTables()).toEqual([]);
 

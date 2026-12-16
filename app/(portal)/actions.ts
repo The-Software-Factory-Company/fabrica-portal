@@ -5,23 +5,24 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { endSession, verifySession } from "@/lib/auth/session.ts";
 import {
-  insertProject,
+  insertNewProject,
   insertRequest,
   selectProject,
-  validateProject,
+  validateNewProject,
   validateRequest,
 } from "@/lib/data/repository.ts";
 import { getDb } from "@/lib/db/client.ts";
 
 export type FormState = { errors?: Record<string, string> } | undefined;
 
-export async function createProject(_state: FormState, formData: FormData): Promise<FormState> {
+// A new project is requested by creating the project and its first request at once (ADR-075).
+export async function createNewProject(_state: FormState, formData: FormData): Promise<FormState> {
   await verifySession();
-  const result = validateProject({ name: formData.get("name"), description: formData.get("description") });
+  const result = validateNewProject({ name: formData.get("name"), body: formData.get("body") });
   if (!result.ok) return { errors: result.errors };
-  const project = await insertProject(getDb(), result.value);
+  const { request } = await insertNewProject(getDb(), result.value);
   revalidatePath("/");
-  redirect(`/projects/${project.id}`);
+  redirect(`/requests/${request.id}`);
 }
 
 export async function createRequest(_state: FormState, formData: FormData): Promise<FormState> {

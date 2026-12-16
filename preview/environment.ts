@@ -38,8 +38,9 @@ const SEED_SQL = `
 insert into users (email, password_hash) values (:'email', :'hash');
 insert into projects (name, description)
   values ('Proyecto de ejemplo', 'Creado para el entorno de prueba') returning id as project_id \\gset
-insert into requests (project_id, kind, title, body)
-  values (:'project_id', 'change', 'Petición de ejemplo', 'Creada para el entorno de prueba');
+insert into requests (project_id, kind, title, body) values
+  (:'project_id', 'new_project', 'Proyecto de ejemplo', 'Creado para el entorno de prueba'),
+  (:'project_id', 'change', 'Petición de ejemplo', 'Creada para el entorno de prueba');
 `;
 
 export class Environments {

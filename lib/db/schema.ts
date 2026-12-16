@@ -8,6 +8,8 @@ type Numeric = ColumnType<string, string | number, string | number>;
 
 export const REQUEST_KINDS = ["new_project", "change", "bug"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
+/** Kinds that can be requested inside an existing project; a new project is requested with it (ADR-075). */
+export const PROJECT_REQUEST_KINDS = ["change", "bug"] as const satisfies readonly RequestKind[];
 
 export const REQUEST_STATUSES = [
   "submitted",

@@ -108,6 +108,7 @@ desired_ruleset() {
   jq -n \
     --arg name "$(cfg .protection.ruleset_name)" \
     --argjson approvals "$(cfg .protection.required_approvals)" \
+    --argjson strict "$(cfg .protection.require_up_to_date)" \
     --argjson checks "$(jq -c '.protection.required_checks' "$CONFIG")" \
     --argjson app "$(cfg .protection.checks_app_id)" '{
     name: $name,
@@ -125,7 +126,7 @@ desired_ruleset() {
           require_last_push_approval: false,
           required_review_thread_resolution: false } },
       { type: "required_status_checks", parameters: {
-          strict_required_status_checks_policy: false,
+          strict_required_status_checks_policy: $strict,
           do_not_enforce_on_create: false,
           required_status_checks: [ $checks[] | { context: ., integration_id: $app } ] } }
     ] | sort_by(.type))

@@ -18,7 +18,7 @@ No hay claves de la API de Claude en GitHub: el constructor se autenticará sin 
 
 | Script | Qué hace |
 |---|---|
-| `scripts/m0/prepare.sh` | Deja GitHub en el estado deseado: rama principal, búsqueda y bloqueo de secretos, grafo de dependencias y alertas de Dependabot, permisos de Actions, protección de `main` con los seis checks obligatorios y secretos de Actions (hoy ninguno). Si ya está todo, no cambia nada |
+| `scripts/m0/prepare.sh` | Deja GitHub en el estado deseado: rama principal, búsqueda y bloqueo de secretos, grafo de dependencias y alertas de Dependabot, permisos de Actions, protección de `main` con los seis checks obligatorios y el PR al día con `main` (ADR-080), y secretos de Actions (hoy ninguno). Si ya está todo, no cambia nada |
 | `scripts/m0/verify.sh` | Comprueba la configuración e intenta lo que GitHub debe rechazar: push directo, borrado de `main`, fusión antes de que termine la CI (C3) y, para cada check obligatorio, un PR de prueba que lo rompe (C4). Limpia sus ramas y PR de prueba |
 | `scripts/m0/local.sh [--start]` | Comprueba PostgreSQL y Podman en el Mac |
 
@@ -26,7 +26,7 @@ Cada ejecución deja un registro con fecha en `$FABRICA_REGISTROS/M0/` (por defe
 
 ## CI (M2)
 
-Cada PR pasa seis checks, todos obligatorios para fusionar en `main` (`.github/workflows/ci.yml`):
+Cada PR pasa seis checks, todos obligatorios para fusionar en `main` (`.github/workflows/ci.yml`). Además, el PR tiene que estar al día con `main`: si se fusiona otro antes, hay que rebasarlo y la CI vuelve a pasar (ADR-080).
 
 | Check | Qué comprueba |
 |---|---|

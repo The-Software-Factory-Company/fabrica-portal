@@ -52,6 +52,8 @@ fi
 INFO="$(podman machine inspect "$MACHINE")"
 check "memoria 2.048 MiB y 4 CPU" "memoria o CPU distintas de las decididas: $(jq -c '.[0].Resources' <<<"$INFO")" \
   jq -e '.[0].Resources.Memory == 2048 and .[0].Resources.CPUs == 4' <<<"$INFO"
+# $disk is a jq variable, not a shell one.
+# shellcheck disable=SC2016
 check "disco de $DISK_GIB GiB" \
   "disco de $(jq '.[0].Resources.DiskSize' <<<"$INFO") GiB: solo se fija al crearla; recréala con scripts/preview/setup.sh --recreate" \
   jq -e --argjson disk "$DISK_GIB" '.[0].Resources.DiskSize == $disk' <<<"$INFO"

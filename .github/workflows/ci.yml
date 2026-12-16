@@ -25,10 +25,11 @@ jobs:
       - name: Valid configuration
         run: |
           jq -e '.organization and .repository and .main_branch
-            and (.protection.required_checks | sort) == (["build","ci","dependencies","secrets","test","typecheck"])' \
+            and (.protection.required_checks | sort) == (["build","ci","dependencies","secrets","test","typecheck"])
+            and .protection.require_up_to_date == true' \
             fabrica.config.json
       - name: Shell scripts without errors (shellcheck)
-        run: shellcheck -x scripts/*.sh scripts/m0/*.sh scripts/db/*.sh scripts/hooks/*.sh
+        run: shellcheck -x scripts/*.sh scripts/m0/*.sh scripts/db/*.sh scripts/hooks/*.sh scripts/preview/*.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"

@@ -72,6 +72,12 @@ while read -r CHECK; do
     '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context == $c and .integration_id == $a)] | length == 1' \
     "$TMP/effective-rules"
 done < <(required_checks)
+# shellcheck disable=SC2016
+check "el PR tiene que estar al día con $BRANCH antes de fusionarse (ADR-080)" \
+  "no se exige que el PR esté al día con $BRANCH (ADR-080)" \
+  jq -e --argjson s "$(cfg .protection.require_up_to_date)" \
+  '[.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy] | all(. == $s) and length > 0' \
+  "$TMP/effective-rules"
 
 # --- C3: attempts GitHub must reject --------------------------------------------
 WORK="$TMP/work"

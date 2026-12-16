@@ -25,6 +25,7 @@
     "poll_interval_seconds": 60,
     "port_base": 41000,
     "keychain_token": "fabrica-preview-token",
+    "owner_email": "propietario@fabrica.test",
     "keychain_owner_password": "fabrica-preview-owner-password",
     "secrets_never_in_containers": [
       "fabrica-github-token",

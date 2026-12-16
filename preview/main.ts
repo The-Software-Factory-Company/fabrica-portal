@@ -35,25 +35,6 @@ async function requireKey(config: PreviewConfig, service: string): Promise<strin
   return value;
 }
 
-/** The owner's email, read from the main database through the local socket (ADR-065). */
-async function ownerEmail(): Promise<string> {
-  const { stdout: prefix } = await execFileAsync("brew", ["--prefix", "postgresql@18"]);
-  const { stdout } = await execFileAsync(path.join(prefix.trim(), "bin/psql"), [
-    "-X",
-    "-A",
-    "-t",
-    "-h",
-    "/tmp",
-    "-d",
-    "fabrica_portal",
-    "-c",
-    "select email from users order by created_at limit 1",
-  ]);
-  const email = stdout.trim();
-  if (!email) throw new Error("No hay cuenta de propietario en la base principal (npm run owner:create)");
-  return email;
-}
-
 /** In runner mode, true when origin/main moved and the clone was updated. */
 async function runnerUpdated(config: PreviewConfig): Promise<boolean> {
   if (process.env.FABRICA_PREVIEW_RUNNER !== "1") return false;
@@ -126,7 +107,7 @@ export async function cycle(config: PreviewConfig, github: GitHubClient, environ
       await state.save(records);
       try {
         const owner = {
-          email: await ownerEmail(),
+          email: config.ownerEmail,
           password: await requireKey(config, config.keychainOwnerPassword),
         };
         const url = await environments.deploy(number, headSha, owner);
@@ -141,7 +122,7 @@ export async function cycle(config: PreviewConfig, github: GitHubClient, environ
         } else {
           record.status = "ready";
           log(`PR #${number}: listo en ${url} (aislamiento: ${isolation.logFile})`);
-          await comment(number, { status: "ready", sha: headSha, url });
+          await comment(number, { status: "ready", sha: headSha, url, email: config.ownerEmail });
         }
       } catch (error) {
         const phase = error instanceof DeployError ? error.phase : "sondeo";
@@ -236,7 +217,7 @@ async function main(): Promise<void> {
     );
     let failure = url ? null : "sin enlace";
     if (url) {
-      failure = await smokeTest(url, await ownerEmail(), await requireKey(config, config.keychainOwnerPassword));
+      failure = await smokeTest(url, config.ownerEmail, await requireKey(config, config.keychainOwnerPassword));
       lines.push(failure ? `  FALLO      ${failure}` : "  OK         el entorno responde y deja entrar al propietario");
     }
     const file = await writeCheckLog(config, "c5", pr, lines, failure === null);

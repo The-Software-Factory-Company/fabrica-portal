@@ -23,6 +23,7 @@
     "preview:once": "node preview/main.ts --once",
     "preview:isolation": "node preview/main.ts --isolation",
     "preview:check": "node preview/main.ts --check",
+    "preview:safari": "node preview/main.ts --safari",
     "preview:agent": "scripts/preview/install-agent.sh"
   },
   "dependencies": {

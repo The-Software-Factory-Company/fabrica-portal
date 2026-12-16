@@ -45,7 +45,7 @@ Cada PR abierto desde una rama de este repositorio por un autor de `preview.allo
 
 - **Aislamiento.** Una máquina de Podman propia (`fabrica-preview`), rootless y sin carpetas del Mac. Cada entorno va en una red interna sin salida al Mac ni a internet. Solo un reenviador publica el portal, y solo en `127.0.0.1`. Ningún secreto del Llavero entra en los contenedores. Antes de anunciar un entorno, el sondeo entra en él como propietario y comprueba su aislamiento, y deja un registro en `$FABRICA_REGISTROS/M2/`.
 - **Límites.** Tres entornos como máximo: si hace falta otro, se para el del push más antiguo. Se construye de uno en uno.
-- **Entrar.** Con el correo del propietario y la contraseña de prueba del Llavero (servicio `fabrica-preview-owner-password`), que no es la del portal local.
+- **Entrar.** Con el correo de pruebas `propietario@fabrica.test` (`preview.owner_email`, ADR-078) y la contraseña de prueba del Llavero (servicio `fabrica-preview-owner-password`), que no es la del portal local. Ningún dato real llega a los entornos.
 
 | Comando | Qué hace |
 |---|---|

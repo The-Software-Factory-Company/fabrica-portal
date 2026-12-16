@@ -5,7 +5,7 @@ export const COMMENT_MARKER = "<!-- fabrica-preview -->";
 
 export type CommentState =
   | { status: "building"; sha: string }
-  | { status: "ready"; sha: string; url: string }
+  | { status: "ready"; sha: string; url: string; email: string }
   | { status: "failed"; sha: string; phase: string; detail: string }
   | { status: "isolation-failed"; sha: string; failures: string[] }
   | { status: "evicted"; sha: string }
@@ -25,7 +25,7 @@ export function renderComment(state: CommentState): string {
         `✅ Listo: **${state.url}**`,
         "",
         `Commit desplegado: \`${short(state.sha)}\`. Se abre solo desde el Mac del propietario.`,
-        "Entra con tu correo y la contraseña de los entornos de prueba (Llavero: `fabrica-preview-owner-password`).",
+        `Entra con \`${state.email}\` y la contraseña de los entornos de prueba (Llavero: \`fabrica-preview-owner-password\`).`,
         "Aislamiento comprobado antes de anunciarlo (ADR-072).",
       );
       break;

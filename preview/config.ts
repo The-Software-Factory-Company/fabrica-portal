@@ -18,6 +18,8 @@ export interface PreviewConfig {
   portBase: number;
   keychainAccount: string;
   keychainToken: string;
+  /** Fixed test email of the owner account in every environment (ADR-078). */
+  ownerEmail: string;
   keychainOwnerPassword: string;
   secretsNeverInContainers: string[];
   images: { node: string; postgres: string; alpine: string };
@@ -44,6 +46,7 @@ export function loadConfig(root = path.resolve(import.meta.dirname, "..")): Prev
     portBase: preview.port_base,
     keychainAccount: raw.keychain.account,
     keychainToken: preview.keychain_token,
+    ownerEmail: preview.owner_email,
     keychainOwnerPassword: preview.keychain_owner_password,
     secretsNeverInContainers: preview.secrets_never_in_containers,
     images: preview.images,

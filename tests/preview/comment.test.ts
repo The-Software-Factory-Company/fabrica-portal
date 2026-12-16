@@ -8,7 +8,12 @@ describe("the pull request comment (ADR-062)", () => {
   test("every state starts with the marker, so the poller finds and edits its own comment", () => {
     const states = [
       renderComment({ status: "building", sha: "abcdef0123" }),
-      renderComment({ status: "ready", sha: "abcdef0123", url: "http://localhost:41006" }),
+      renderComment({
+        status: "ready",
+        sha: "abcdef0123",
+        url: "http://localhost:41006",
+        email: "propietario@fabrica.test",
+      }),
       renderComment({ status: "failed", sha: "abcdef0123", phase: "construcción", detail: "boom" }),
       renderComment({ status: "isolation-failed", sha: "abcdef0123", failures: ["x"] }),
       renderComment({ status: "evicted", sha: "abcdef0123" }),
@@ -19,9 +24,15 @@ describe("the pull request comment (ADR-062)", () => {
   });
 
   test("the ready comment carries the link and the short sha (C5)", () => {
-    const body = renderComment({ status: "ready", sha: "abcdef0123", url: "http://localhost:41006" });
+    const body = renderComment({
+      status: "ready",
+      sha: "abcdef0123",
+      url: "http://localhost:41006",
+      email: "propietario@fabrica.test",
+    });
     expect(previewUrlFrom(body)).toBe("http://localhost:41006");
     expect(body).toContain("`abcdef0`");
+    expect(body).toContain("`propietario@fabrica.test`");
   });
 
   test("no link unless the environment is ready", () => {

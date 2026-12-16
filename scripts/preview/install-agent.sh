@@ -48,8 +48,6 @@ if [[ -n "$NODE" && "$("$NODE" -p 'process.versions.node.split(".")[0]')" -ge 24
 else fail "hace falta Node 24 o posterior en el PATH"; finish; fi
 PODMAN="$(command -v podman || true)"
 check "Podman en $PODMAN" "Podman no está en el PATH" test -n "$PODMAN"
-PSQL_DIR="$(brew --prefix postgresql@18 2>/dev/null)/bin"
-check "PostgreSQL 18 en $PSQL_DIR" "falta PostgreSQL 18 de Homebrew" test -x "$PSQL_DIR/psql"
 check_or_pending "token del sondeo ($TOKEN_SERVICE) en el Llavero" \
   "falta el token del sondeo: créalo y guárdalo como indica el README (ADR-063)" has_key "$TOKEN_SERVICE"
 
@@ -91,7 +89,7 @@ cat >"$DESIRED" <<PLIST
   <key>WorkingDirectory</key><string>$RUNNER</string>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>$(dirname "$NODE"):$(dirname "$PODMAN"):$PSQL_DIR:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>PATH</key><string>$(dirname "$NODE"):$(dirname "$PODMAN"):/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>FABRICA_PREVIEW_RUNNER</key><string>1</string>
     <key>FABRICA_REGISTROS</key><string>$LOGS</string>
   </dict>

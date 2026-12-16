@@ -1,0 +1,2 @@
+Fake value for the C4 check of scripts/m0/verify.sh. Not a real credential.
+api_key = "qC5OPVwskYCEdisa38OK0fVptnZwZraE"

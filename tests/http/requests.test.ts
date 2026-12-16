@@ -1,10 +1,10 @@
-// C2 through the portal itself: create a project and a request of each kind with the
-// real forms, and check that the forms refuse to work without a session.
+// C2 through the portal itself: request a new project, and a change and a bug inside it,
+// with the real forms (ADR-075); and check that the forms refuse to work without a session.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createSession, upsertUser } from "../../lib/auth/accounts.ts";
-import { REQUEST_KINDS } from "../../lib/db/schema.ts";
+import { PROJECT_REQUEST_KINDS } from "../../lib/db/schema.ts";
 import { db, resetDatabase } from "../helpers/db.ts";
-import { formFields, postForm } from "../helpers/forms.ts";
+import { baseUrl, formFields, postForm } from "../helpers/forms.ts";
 
 let cookie = "";
 
@@ -15,23 +15,40 @@ beforeEach(async () => {
 });
 afterAll(() => db.destroy());
 
+/** Requests a new project through the home page form; returns the project's path. */
 async function createProjectThroughForm(): Promise<string> {
   const data = await formFields("/", cookie, "name");
   data.append("name", "Portal");
-  data.append("description", "El propio portal");
+  data.append("body", "El propio portal");
   const response = await postForm("/", data, cookie);
   expect(response.status).toBe(303);
-  return response.headers.get("location") ?? "";
+  expect(response.headers.get("location")).toMatch(/^\/requests\/[0-9a-f-]{36}$/);
+  const project = await db.selectFrom("projects").select("id").executeTakeFirstOrThrow();
+  return `/projects/${project.id}`;
 }
 
 describe("creating projects and requests through the portal", () => {
-  it("creates a project", async () => {
-    const location = await createProjectThroughForm();
-    expect(location).toMatch(/^\/projects\/[0-9a-f-]{36}$/);
-    expect(await db.selectFrom("projects").select("name").execute()).toEqual([{ name: "Portal" }]);
+  it("creates the project and its new project request at once", async () => {
+    await createProjectThroughForm();
+    expect(await db.selectFrom("projects").select(["name", "description"]).execute()).toEqual([
+      { name: "Portal", description: "" },
+    ]);
+    expect(await db.selectFrom("requests").select(["kind", "title", "body", "status"]).execute()).toEqual([
+      { kind: "new_project", title: "Portal", body: "El propio portal", status: "submitted" },
+    ]);
   });
 
-  it.each(REQUEST_KINDS)("creates a request of kind %s", async (kind) => {
+  it("creates nothing when the project has no name", async () => {
+    const data = await formFields("/", cookie, "name");
+    data.append("name", " ");
+    const response = await postForm("/", data, cookie);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Escribe un nombre.");
+    expect(await db.selectFrom("projects").selectAll().execute()).toEqual([]);
+    expect(await db.selectFrom("requests").selectAll().execute()).toEqual([]);
+  });
+
+  it.each(PROJECT_REQUEST_KINDS)("creates a request of kind %s inside a project", async (kind) => {
     const projectPath = await createProjectThroughForm();
     const data = await formFields(projectPath, cookie, "title");
     data.append("kind", kind);
@@ -40,7 +57,7 @@ describe("creating projects and requests through the portal", () => {
     const response = await postForm(projectPath, data, cookie);
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(/^\/requests\/[0-9a-f-]{36}$/);
-    expect(await db.selectFrom("requests").select(["kind", "status"]).execute()).toEqual([
+    expect(await db.selectFrom("requests").select(["kind", "status"]).where("kind", "=", kind).execute()).toEqual([
       { kind, status: "submitted" },
     ]);
   });
@@ -53,7 +70,20 @@ describe("creating projects and requests through the portal", () => {
     const response = await postForm(projectPath, data, cookie);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("Elige el tipo de petición.");
-    expect(await db.selectFrom("requests").selectAll().execute()).toEqual([]);
+    expect(await db.selectFrom("requests").select("kind").execute()).toEqual([{ kind: "new_project" }]);
+  });
+
+  it("does not offer a new project inside a project, and refuses it if posted", async () => {
+    const projectPath = await createProjectThroughForm();
+    const html = await (await fetch(`${baseUrl}${projectPath}`, { headers: { cookie } })).text();
+    expect(html).not.toContain('value="new_project"');
+    const data = await formFields(projectPath, cookie, "title");
+    data.append("kind", "new_project");
+    data.append("title", "Otro proyecto");
+    const response = await postForm(projectPath, data, cookie);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Un proyecto nuevo se pide desde la página de proyectos.");
+    expect(await db.selectFrom("requests").select("kind").execute()).toEqual([{ kind: "new_project" }]);
   });
 
   it("does not create anything when the session is not valid", async () => {

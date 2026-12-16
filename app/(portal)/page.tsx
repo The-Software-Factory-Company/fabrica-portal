@@ -21,7 +21,7 @@ export default async function ProjectsPage() {
         </ul>
       )}
       <section className="card">
-        <h2>Nuevo proyecto</h2>
+        <h2>Proyecto nuevo</h2>
         <NewProjectForm />
       </section>
     </main>

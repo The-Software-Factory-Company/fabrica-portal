@@ -17,5 +17,31 @@
   "local": {
     "postgresql": "postgresql@18",
     "podman_test_image": "docker.io/library/alpine:3.22"
+  },
+  "preview": {
+    "machine": "fabrica-preview",
+    "allowed_authors": ["manicho"],
+    "max_environments": 3,
+    "poll_interval_seconds": 60,
+    "port_base": 41000,
+    "keychain_token": "fabrica-preview-token",
+    "keychain_owner_password": "fabrica-preview-owner-password",
+    "secrets_never_in_containers": [
+      "fabrica-github-token",
+      "fabrica-preview-token",
+      "fabrica-preview-owner-password",
+      "fabrica-portal-db"
+    ],
+    "images": {
+      "node": "docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8",
+      "postgres": "docker.io/library/postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+      "alpine": "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"
+    },
+    "memory": {
+      "app": "512m",
+      "db": "256m",
+      "forwarder": "64m",
+      "build": "1536m"
+    }
   }
 }

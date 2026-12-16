@@ -6,6 +6,7 @@
 //   node preview/main.ts --once       a single cycle
 //   node preview/main.ts --isolation <pr>   run the isolation test on an existing environment
 //   node preview/main.ts --check <pr>       check C5: the link in the pull request works
+//   node preview/main.ts --safari <pr>      log in with the real Safari (ADR-076)
 //
 // With FABRICA_PREVIEW_RUNNER=1 it follows origin/main of its own clone: when main moves,
 // it updates the clone and exits so that launchd restarts it with the merged code.
@@ -21,6 +22,7 @@ import { checkIsolation } from "./isolation.ts";
 import { keychainGet } from "./keychain.ts";
 import { machineInfo, startMachine } from "./podman.ts";
 import { type PrRecord, plan } from "./policy.ts";
+import { safariLogin } from "./safari.ts";
 import { smokeTest } from "./smoke.ts";
 import { StateFile } from "./state.ts";
 
@@ -157,18 +159,24 @@ export async function cycle(config: PreviewConfig, github: GitHubClient, environ
   await state.save(records);
 }
 
-async function writeCheckLog(config: PreviewConfig, pr: number, lines: string[], passed: boolean): Promise<string> {
+async function writeCheckLog(
+  config: PreviewConfig,
+  kind: "c5" | "safari",
+  pr: number,
+  lines: string[],
+  passed: boolean,
+): Promise<string> {
   const dir = path.join(config.logsDir, "M2");
   await mkdir(dir, { recursive: true });
   const stamp = new Date()
     .toISOString()
     .replace(/[-:]/g, "")
     .replace(/\.\d+Z$/, "Z");
-  const file = path.join(dir, `${stamp}-c5-pr-${pr}.log`);
+  const file = path.join(dir, `${stamp}-${kind}-pr-${pr}.log`);
   const header = [
     `Registro: ${file}`,
     `Fecha (UTC): ${new Date().toISOString()}`,
-    `C5: entorno de prueba del PR #${pr}`,
+    kind === "c5" ? `C5: entorno de prueba del PR #${pr}` : `Entrada con Safari en el entorno del PR #${pr} (ADR-076)`,
     "",
   ];
   await appendFile(file, [...header, ...lines, "", `Resultado: ${passed ? "cumplido" : "NO cumplido"}`, ""].join("\n"));
@@ -231,9 +239,24 @@ async function main(): Promise<void> {
       failure = await smokeTest(url, await ownerEmail(), await requireKey(config, config.keychainOwnerPassword));
       lines.push(failure ? `  FALLO      ${failure}` : "  OK         el entorno responde y deja entrar al propietario");
     }
-    const file = await writeCheckLog(config, pr, lines, failure === null);
+    const file = await writeCheckLog(config, "c5", pr, lines, failure === null);
     log(`C5 del PR #${pr}: ${failure === null ? "cumplido" : "NO cumplido"} (${file})`);
     process.exitCode = failure === null ? 0 : 1;
+    return;
+  }
+
+  if (args[0] === "--safari") {
+    // Login in the real Safari, with the Secure session cookie on http://localhost (ADR-076).
+    const pr = Number(args[1]);
+    const found = await github.findComment(pr);
+    const url = found ? previewUrlFrom(found.body) : null;
+    const result = url
+      ? await safariLogin(url, await ownerEmail(), await requireKey(config, config.keychainOwnerPassword))
+      : { passed: false, lines: [`  FALLO      sin enlace en el PR #${pr}`] };
+    const file = await writeCheckLog(config, "safari", pr, result.lines, result.passed);
+    for (const line of result.lines) log(line.trim());
+    log(`Safari en el PR #${pr}: ${result.passed ? "superada" : "NO superada"} (${file})`);
+    process.exitCode = result.passed ? 0 : 1;
     return;
   }
   // One poller at a time: a lock file in the data folder.

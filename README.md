@@ -53,6 +53,7 @@ Cada PR abierto desde una rama de este repositorio por un autor de `preview.allo
 | `npm run preview:once` | Una vuelta del sondeo desde esta copia de trabajo |
 | `npm run preview:isolation -- <pr>` | Repite la prueba de aislamiento de un entorno |
 | `npm run preview:check -- <pr>` | Comprueba C5: el enlace está en el PR y el entorno deja entrar al propietario |
+| `npm run preview:safari -- <pr>` | Entra como propietario en el entorno con Safari real, a través de `safaridriver`, y comprueba la cookie de sesión con `Secure` en `http://localhost` (ADR-076). La primera vez hace falta `safaridriver --enable` y, en Safari, *Desarrollo → Permitir automatización remota* |
 | `npm run preview:agent` | Instala el agente de launchd que ejecuta el sondeo desde un clon de `main` en `~/Code/fabrica/preview-runner`. Cuando `main` avanza, se actualiza y se reinicia solo. Con `-- --uninstall` lo quita |
 
 El sondeo usa su propio token (ADR-063), distinto del de la fábrica. Para crearlo, en GitHub: *Settings → Developer settings → Fine-grained tokens → Generate new token*. Propietario del recurso: la organización; repositorio: solo este; permisos: *Pull requests*, lectura y escritura (*Metadata*, lectura, se añade solo); caducidad: 30 días. Se guarda en el Llavero, y `security` pide el valor sin que quede en el historial:

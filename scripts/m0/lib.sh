@@ -1,112 +1,116 @@
 #!/usr/bin/env bash
-# Funciones comunes de los scripts de M0.
-# Reglas: las claves se leen del Llavero de macOS (ADR-041) y nunca se muestran,
-# no se escriben en archivos ni se pasan como argumentos de la línea de comandos.
-# No se usa la sesión de gh del equipo (regla 8 de la fábrica).
-# Las variables que aquí parecen sin uso las usan los scripts que cargan este archivo.
+# Shared functions of the M0 scripts (prepare.sh, verify.sh, local.sh).
+# Rules: keys are read from the macOS Keychain (ADR-041) and are never printed,
+# written to files or passed as command-line arguments.
+# The team's gh session is never used (rule 8 of the factory).
+# Messages are in Spanish: they are read by the owner (ADR-050).
+# Variables that look unused here are used by the scripts that source this file.
 # shellcheck disable=SC2034
 set -euo pipefail
 
-RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CONFIG="$RAIZ/fabrica.config.json"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CONFIG="$ROOT/fabrica.config.json"
 API="https://api.github.com"
 
 cfg() { jq -er "$1" "$CONFIG"; }
 
-ORG="$(cfg .organizacion)"
-REPO="$(cfg .repositorio)"
-RAMA="$(cfg .rama_principal)"
-CUENTA_LLAVERO="$(cfg .llavero.cuenta)"
-LLAVERO_GH="$(cfg .llavero.token_github)"
-REGISTROS="${FABRICA_REGISTROS:-$HOME/software-factory/registros}"
+ORG="$(cfg .organization)"
+REPO="$(cfg .repository)"
+BRANCH="$(cfg .main_branch)"
+KEYCHAIN_ACCOUNT="$(cfg .keychain.account)"
+KEYCHAIN_GH="$(cfg .keychain.github_token)"
+LOGS="${FABRICA_REGISTROS:-$HOME/software-factory/registros}"
 
 TMP="$(mktemp -d)"
-trap 'ESTADO_SALIDA=$?; rm -rf "$TMP"; exit "$ESTADO_SALIDA"' EXIT
+trap 'EXIT_STATUS=$?; rm -rf "$TMP"; exit "$EXIT_STATUS"' EXIT
 
-FALLOS=0
-PENDIENTES=0
-ok()        { printf '  OK         %s\n' "$*"; }
-fallo()     { printf '  FALLO      %s\n' "$*"; FALLOS=$((FALLOS + 1)); }
-pendiente() { printf '  PENDIENTE  %s\n' "$*"; PENDIENTES=$((PENDIENTES + 1)); }
-info()      { printf '  ·          %s\n' "$*"; }
+FAILURES=0
+PENDING=0
+ok()      { printf '  OK         %s\n' "$*"; }
+fail()    { printf '  FALLO      %s\n' "$*"; FAILURES=$((FAILURES + 1)); }
+pending() { printf '  PENDIENTE  %s\n' "$*"; PENDING=$((PENDING + 1)); }
+info()    { printf '  ·          %s\n' "$*"; }
 
-# verifica «texto si se cumple» «texto si no» orden [argumentos...]
-verifica() {
-  local si="$1" no="$2"; shift 2
-  if "$@" >/dev/null 2>&1; then ok "$si"; else fallo "$no"; fi
+# check "text if it holds" "text if not" command [arguments...]
+check() {
+  local yes="$1" no="$2"; shift 2
+  if "$@" >/dev/null 2>&1; then ok "$yes"; else fail "$no"; fi
 }
-verifica_o_pendiente() {
-  local si="$1" no="$2"; shift 2
-  if "$@" >/dev/null 2>&1; then ok "$si"; else pendiente "$no"; fi
+check_or_pending() {
+  local yes="$1" no="$2"; shift 2
+  if "$@" >/dev/null 2>&1; then ok "$yes"; else pending "$no"; fi
 }
-seccion()   { printf '\n== %s\n' "$*"; }
+section() { printf '\n== %s\n' "$*"; }
 
-# Copia toda la salida a un registro con fecha (la evidencia la genera el script).
-registro_iniciar() {
-  mkdir -p "$REGISTROS/M0"
-  REGISTRO="$REGISTROS/M0/$(date -u +%Y%m%dT%H%M%SZ)-$1.log"
-  exec > >(tee -a "$REGISTRO") 2>&1
+# Copies all output to a dated log (the script generates its own evidence).
+log_start() {
+  mkdir -p "$LOGS/M0"
+  LOG="$LOGS/M0/$(date -u +%Y%m%dT%H%M%SZ)-$1.log"
+  exec > >(tee -a "$LOG") 2>&1
   printf 'Registro: %s\nFecha (UTC): %s\nRepositorio: %s/%s\nCommit local: %s\n' \
-    "$REGISTRO" "$(date -u +%FT%TZ)" "$ORG" "$REPO" "$(git -C "$RAIZ" rev-parse --short HEAD 2>/dev/null || echo '-')"
+    "$LOG" "$(date -u +%FT%TZ)" "$ORG" "$REPO" "$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '-')"
 }
 
-registro_cerrar() {
-  seccion "Resultado"
-  printf '  Fallos: %s · Pendientes: %s\n' "$FALLOS" "$PENDIENTES"
-  [[ "$FALLOS" -eq 0 ]]
+log_end() {
+  section "Resultado"
+  printf '  Fallos: %s · Pendientes: %s\n' "$FAILURES" "$PENDING"
+  [[ "$FAILURES" -eq 0 ]]
 }
 
-# Lee una clave del Llavero. Solo la entrega por la salida estándar a quien la llama.
-clave() {
-  security find-generic-password -a "$CUENTA_LLAVERO" -s "$1" -w 2>/dev/null
+# Reads a key from the Keychain. Only hands it to the caller on standard output.
+keychain_get() {
+  security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$1" -w 2>/dev/null
 }
 
-hay_clave() { clave "$1" >/dev/null; }
+has_key() { keychain_get "$1" >/dev/null; }
 
-exigir_token() {
-  if ! hay_clave "$LLAVERO_GH"; then
-    printf 'Falta el token de GitHub en el Llavero (servicio %s). Ver README.\n' "$LLAVERO_GH" >&2
+require_token() {
+  if ! has_key "$KEYCHAIN_GH"; then
+    printf 'Falta el token de GitHub en el Llavero (servicio %s). Ver README.\n' "$KEYCHAIN_GH" >&2
     exit 2
   fi
 }
 
-# gh_api MÉTODO RUTA [JSON]
-# Deja el cuerpo en $TMP/cuerpo, las cabeceras en $TMP/cabeceras y el código en $HTTP.
-# El token va en una cabecera leída de un descriptor (no aparece en la lista de procesos).
+# gh_api METHOD PATH [JSON]
+# Leaves the body in $TMP/body, the headers in $TMP/headers and the status code in $HTTP.
+# The token goes in a header read from a file descriptor (it never shows in the process list).
 gh_api() {
-  local metodo="$1" ruta="$2" datos="${3:-}"
-  local args=(-sS -X "$metodo" -o "$TMP/cuerpo" -D "$TMP/cabeceras" -w '%{http_code}'
+  local method="$1" path="$2" data="${3:-}"
+  local args=(-sS -X "$method" -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}'
     -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
-  if [[ -n "$datos" ]]; then
+  if [[ -n "$data" ]]; then
     HTTP="$(curl "${args[@]}" -H 'Content-Type: application/json' --data-binary @- \
-      -H @<(printf 'Authorization: Bearer %s\n' "$(clave "$LLAVERO_GH")") "$API$ruta" <<<"$datos")"
+      -H @<(printf 'Authorization: Bearer %s\n' "$(keychain_get "$KEYCHAIN_GH")") "$API$path" <<<"$data")"
   else
     HTTP="$(curl "${args[@]}" \
-      -H @<(printf 'Authorization: Bearer %s\n' "$(clave "$LLAVERO_GH")") "$API$ruta")"
+      -H @<(printf 'Authorization: Bearer %s\n' "$(keychain_get "$KEYCHAIN_GH")") "$API$path")"
   fi
 }
 
-cuerpo() { cat "$TMP/cuerpo"; }
-mensaje_api() { jq -r '.message // empty' "$TMP/cuerpo" 2>/dev/null || true; }
+body() { cat "$TMP/body"; }
+api_message() { jq -r '.message // empty' "$TMP/body" 2>/dev/null || true; }
 
-# git con un ayudante de credenciales propio que lee el token del Llavero.
-# credential.helper= vacía la lista, así no se usan ni se guardan credenciales del equipo.
+# git with its own credential helper that reads the token from the Keychain.
+# An empty credential.helper clears the list, so the team's stored credentials are never used or saved.
 git_fabrica() {
   git -c credential.helper= \
-    -c "credential.helper=!f() { test \"\$1\" = get || exit 0; echo username=x-access-token; printf 'password=%s\\n' \"\$(security find-generic-password -a $CUENTA_LLAVERO -s $LLAVERO_GH -w)\"; }; f" \
+    -c "credential.helper=!f() { test \"\$1\" = get || exit 0; echo username=x-access-token; printf 'password=%s\\n' \"\$(security find-generic-password -a $KEYCHAIN_ACCOUNT -s $KEYCHAIN_GH -w)\"; }; f" \
     "$@"
 }
 
-URL_REMOTO="https://github.com/$ORG/$REPO.git"
+REMOTE_URL="https://github.com/$ORG/$REPO.git"
 
-# Estado deseado del conjunto de reglas de main, a partir de la configuración.
-regla_deseada() {
+# Required checks of main (ADR-061), one per line.
+required_checks() { jq -r '.protection.required_checks[]' "$CONFIG"; }
+
+# Desired state of the ruleset of main, built from the configuration.
+desired_ruleset() {
   jq -n \
-    --arg nombre "$(cfg .proteccion.nombre_regla)" \
-    --argjson aprob "$(cfg .proteccion.aprobaciones_requeridas)" \
-    --arg check "$(cfg .proteccion.check_ci)" \
-    --argjson app "$(cfg .proteccion.app_check_ci)" '{
-    name: $nombre,
+    --arg name "$(cfg .protection.ruleset_name)" \
+    --argjson approvals "$(cfg .protection.required_approvals)" \
+    --argjson checks "$(jq -c '.protection.required_checks' "$CONFIG")" \
+    --argjson app "$(cfg .protection.checks_app_id)" '{
+    name: $name,
     target: "branch",
     enforcement: "active",
     bypass_actors: [],
@@ -115,7 +119,7 @@ regla_deseada() {
       { type: "deletion" },
       { type: "non_fast_forward" },
       { type: "pull_request", parameters: {
-          required_approving_review_count: $aprob,
+          required_approving_review_count: $approvals,
           dismiss_stale_reviews_on_push: true,
           require_code_owner_review: false,
           require_last_push_approval: false,
@@ -123,31 +127,34 @@ regla_deseada() {
       { type: "required_status_checks", parameters: {
           strict_required_status_checks_policy: false,
           do_not_enforce_on_create: false,
-          required_status_checks: [ { context: $check, integration_id: $app } ] } }
+          required_status_checks: [ $checks[] | { context: ., integration_id: $app } ] } }
     ] | sort_by(.type))
   }'
 }
 
-# ¿Contiene REAL todo lo de DESEADO, con los mismos valores? (sin comparar subcadenas)
-# Las variables $deseado y $real son de jq, no del shell.
+# Does ACTUAL contain everything in DESIRED, with the same values? (no substring matching)
+# The variables $desired and $actual belong to jq, not to the shell.
 # shellcheck disable=SC2016
-JQ_SUBCONJUNTO='
+JQ_SUBSET='
 def sub($a; $b):
   if ($a|type) == "object" then
     ($b|type) == "object" and all($a|keys[]; . as $k | ($b|has($k)) and sub($a[$k]; $b[$k]))
   elif ($a|type) == "array" then
     ($b|type) == "array" and ($a|length) == ($b|length) and all(range(0; $a|length); sub($a[.]; $b[.]))
   else $a == $b end;
-sub($deseado; $real | .rules |= sort_by(.type))'
+sub($desired | .rules |= map(if .type == "required_status_checks"
+    then .parameters.required_status_checks |= sort_by(.context) else . end);
+  $actual | .rules |= (sort_by(.type) | map(if .type == "required_status_checks"
+    then .parameters.required_status_checks |= sort_by(.context) else . end)))'
 
-coincide_regla() { # $1 = JSON real del conjunto de reglas
-  jq -n --argjson deseado "$(regla_deseada)" --argjson real "$1" "$JQ_SUBCONJUNTO" | grep -qx true
+ruleset_matches() { # $1 = actual ruleset JSON
+  jq -n --argjson desired "$(desired_ruleset)" --argjson actual "$1" "$JQ_SUBSET" | grep -qx true
 }
 
-# Busca el conjunto de reglas por nombre. Deja el id en $REGLA_ID (vacío si no existe).
-buscar_regla() {
-  local nombre; nombre="$(cfg .proteccion.nombre_regla)"
+# Finds the ruleset by name. Leaves its id in $RULESET_ID (empty if it does not exist).
+find_ruleset() {
+  local name; name="$(cfg .protection.ruleset_name)"
   gh_api GET "/repos/$ORG/$REPO/rulesets?includes_parents=false"
-  [[ "$HTTP" == 200 ]] || { REGLA_ID=""; return 1; }
-  REGLA_ID="$(jq -r --arg n "$nombre" '[.[] | select(.name == $n)][0].id // empty' "$TMP/cuerpo")"
+  [[ "$HTTP" == 200 ]] || { RULESET_ID=""; return 1; }
+  RULESET_ID="$(jq -r --arg n "$name" '[.[] | select(.name == $n)][0].id // empty' "$TMP/body")"
 }

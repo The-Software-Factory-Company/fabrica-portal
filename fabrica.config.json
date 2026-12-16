@@ -1,21 +1,21 @@
 {
-  "organizacion": "The-Software-Factory-Company",
-  "repositorio": "fabrica-portal",
-  "rama_principal": "main",
-  "repos_fuera_de_alcance": ["fabrica-docs"],
-  "proteccion": {
-    "nombre_regla": "proteccion-main",
-    "aprobaciones_requeridas": 0,
-    "check_ci": "ci",
-    "app_check_ci": 15368
+  "organization": "The-Software-Factory-Company",
+  "repository": "fabrica-portal",
+  "main_branch": "main",
+  "repos_out_of_scope": ["fabrica-docs"],
+  "protection": {
+    "ruleset_name": "proteccion-main",
+    "required_approvals": 0,
+    "required_checks": ["ci", "build", "typecheck", "test", "secrets", "dependencies"],
+    "checks_app_id": 15368
   },
-  "secretos_actions": {},
-  "llavero": {
-    "cuenta": "fabrica",
-    "token_github": "fabrica-github-token"
+  "actions_secrets": {},
+  "keychain": {
+    "account": "fabrica",
+    "github_token": "fabrica-github-token"
   },
   "local": {
     "postgresql": "postgresql@18",
-    "imagen_prueba_podman": "docker.io/library/alpine:3.22"
+    "podman_test_image": "docker.io/library/alpine:3.22"
   }
 }

@@ -1,5 +1,8 @@
-# Minimal CI from M0. Its job is called "ci", which is the required check on main.
-# M2 extends it (build, types, tests, secrets and dependencies) without renaming it.
+# CI of the portal (M2). Each job is one required check of main (ADR-061); the job
+# names are the check names listed in fabrica.config.json, so renaming a job means
+# changing the protection too.
+# Third-party actions and tools are pinned to a commit SHA or a checksum (secure use
+# of Actions): a tag can be moved, a SHA cannot.
 name: ci
 on:
   pull_request:
@@ -7,6 +10,9 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
 jobs:
   ci:
     name: ci
@@ -17,6 +23,140 @@ jobs:
         with:
           persist-credentials: false
       - name: Valid configuration
-        run: jq -e '.organizacion and .repositorio and .proteccion.check_ci == "ci"' fabrica.config.json
+        run: |
+          jq -e '.organization and .repository and .main_branch
+            and (.protection.required_checks | sort) == (["build","ci","dependencies","secrets","test","typecheck"])' \
+            fabrica.config.json
       - name: Shell scripts without errors (shellcheck)
         run: shellcheck -x scripts/*.sh scripts/m0/*.sh scripts/db/*.sh scripts/hooks/*.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Lint and format (Biome)
+        run: npm run lint
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Types (TypeScript 7)
+        run: npm run typecheck
+
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Production build
+        run: npm run build
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      # Throwaway PostgreSQL 18, reachable only from this job. Trust authentication avoids
+      # writing any password in this file; the tests run as a role without superuser.
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: fabrica_portal
+      PGDATABASE: fabrica_portal_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Role and test database, as scripts/db/setup.sh leaves them
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres \
+            -c "create role fabrica_portal login nosuperuser nocreatedb nocreaterole" \
+            -c "create database fabrica_portal_test owner fabrica_portal"
+      - run: npm ci
+      - name: Logic and database tests
+        run: npx vitest run
+      - name: Production build for the HTTP tests
+        run: npm run build
+      - name: Access tests over HTTP
+        run: npx vitest run --config vitest.http.config.ts
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # ADR-058: the official binary, checked against a fixed SHA-256 before use.
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Gitleaks
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [[ "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            range="$PUSH_AFTER"
+          else
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          fi
+          echo "Commits: $range"
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 --log-opts="$range" .
+
+  dependencies:
+    name: dependencies
+    # Dependency review compares a pull request with its base; on pushes to main it is skipped.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          config-file: ./.github/dependency-review-config.yml

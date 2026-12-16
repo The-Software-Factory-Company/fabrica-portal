@@ -109,7 +109,11 @@ else
   mkdir -p "$(dirname "$PLIST")"
   mv "$DESIRED" "$PLIST"
   changed "plist escrito en $PLIST"
-  if loaded; then launchctl bootout "$DOMAIN/$LABEL"; fi
+  if loaded; then
+    launchctl bootout "$DOMAIN/$LABEL"
+    # bootout returns before launchd has finished unloading the agent.
+    for _ in $(seq 1 20); do loaded || break; sleep 0.5; done
+  fi
 fi
 if loaded; then ok "cargado"; else launchctl bootstrap "$DOMAIN" "$PLIST"; changed "cargado y arrancado"; fi
 sleep 2

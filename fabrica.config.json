@@ -6,6 +6,7 @@
   "protection": {
     "ruleset_name": "proteccion-main",
     "required_approvals": 0,
+    "require_up_to_date": true,
     "required_checks": ["ci", "build", "typecheck", "test", "secrets", "dependencies"],
     "checks_app_id": 15368
   },

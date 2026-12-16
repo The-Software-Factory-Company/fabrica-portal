@@ -1,6 +1,6 @@
 # fabrica-portal
 
-Portal de proyectos de la fábrica de software: el cliente conversa con un agente analista, el propietario aprueba y los agentes construyen. Estado: MVP, esqueleto del portal (M1).
+Portal de proyectos de la fábrica de software: el cliente conversa con un agente analista, el propietario aprueba y los agentes construyen. Estado: MVP, esqueleto del portal (M1) y CI (M2).
 
 Durante el MVP el portal corre en local; GitHub (protección de `main`, CI y constructor) y la API de Claude son lo único en la nube.
 
@@ -18,11 +18,26 @@ No hay claves de la API de Claude en GitHub: el constructor se autenticará sin 
 
 | Script | Qué hace |
 |---|---|
-| `scripts/m0/preparar.sh` | Deja GitHub en el estado deseado: rama principal, búsqueda y bloqueo de secretos, permisos de Actions, protección de `main` y secretos de Actions (hoy ninguno). Si ya está todo, no cambia nada |
-| `scripts/m0/comprobar.sh` | Comprueba la configuración e intenta lo que GitHub debe rechazar: push directo, borrado de `main` y fusión sin la CI en verde. Limpia sus ramas y PR de prueba |
-| `scripts/m0/local.sh [--arrancar]` | Comprueba PostgreSQL y Podman en el Mac |
+| `scripts/m0/prepare.sh` | Deja GitHub en el estado deseado: rama principal, búsqueda y bloqueo de secretos, grafo de dependencias y alertas de Dependabot, permisos de Actions, protección de `main` con los seis checks obligatorios y secretos de Actions (hoy ninguno). Si ya está todo, no cambia nada |
+| `scripts/m0/verify.sh` | Comprueba la configuración e intenta lo que GitHub debe rechazar: push directo, borrado de `main`, fusión antes de que termine la CI (C3) y, para cada check obligatorio, un PR de prueba que lo rompe (C4). Limpia sus ramas y PR de prueba |
+| `scripts/m0/local.sh [--start]` | Comprueba PostgreSQL y Podman en el Mac |
 
 Cada ejecución deja un registro con fecha en `$FABRICA_REGISTROS/M0/` (por defecto, fuera de este repositorio).
+
+## CI (M2)
+
+Cada PR pasa seis checks, todos obligatorios para fusionar en `main` (`.github/workflows/ci.yml`):
+
+| Check | Qué comprueba |
+|---|---|
+| `ci` | La configuración, los scripts (shellcheck) y el código con Biome |
+| `typecheck` | Los tipos con TypeScript 7 |
+| `build` | La compilación de producción |
+| `test` | Las pruebas de Vitest y las de acceso por HTTP, contra un PostgreSQL 18 temporal |
+| `secrets` | Que los commits nuevos no contengan secretos (Gitleaks 8.30.1, con su suma SHA-256 fijada) |
+| `dependencies` | Que el PR no añada dependencias con vulnerabilidades conocidas ni con licencias fuera de la lista (`.github/dependency-review-config.yml`) |
+
+Las acciones de terceros van fijadas por SHA.
 
 ## El portal (M1)
 

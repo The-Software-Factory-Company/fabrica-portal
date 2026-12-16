@@ -1,0 +1,51 @@
+# Policy of the "dependencies" check (ADR-059, ADR-060).
+# Only what a pull request adds or changes is reviewed.
+fail-on-severity: low
+fail-on-scopes: runtime, development
+
+# Permissive licenses only. A new dependency under any other license blocks the pull
+# request until the owner adds an exception below, in a reviewed pull request.
+allow-licenses:
+  - MIT
+  - ISC
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - 0BSD
+  - BlueOak-1.0.0
+  - CC0-1.0
+  - Unlicense
+
+# Exceptions, package by package (no wildcards): dependencies already present when
+# the policy was adopted.
+#   lightningcss*: MPL-2.0, development only (Tailwind's CSS compiler).
+#   @img/sharp-*: LGPL-3.0 libvips binaries, optional, used by sharp for images.
+#   caniuse-lite: CC-BY-4.0, browser support data.
+allow-dependencies-licenses:
+  - pkg:npm/lightningcss
+  - pkg:npm/lightningcss-android-arm64
+  - pkg:npm/lightningcss-darwin-arm64
+  - pkg:npm/lightningcss-darwin-x64
+  - pkg:npm/lightningcss-freebsd-x64
+  - pkg:npm/lightningcss-linux-arm-gnueabihf
+  - pkg:npm/lightningcss-linux-arm64-gnu
+  - pkg:npm/lightningcss-linux-arm64-musl
+  - pkg:npm/lightningcss-linux-x64-gnu
+  - pkg:npm/lightningcss-linux-x64-musl
+  - pkg:npm/lightningcss-win32-arm64-msvc
+  - pkg:npm/lightningcss-win32-x64-msvc
+  - pkg:npm/@img/sharp-libvips-darwin-arm64
+  - pkg:npm/@img/sharp-libvips-darwin-x64
+  - pkg:npm/@img/sharp-libvips-linux-arm
+  - pkg:npm/@img/sharp-libvips-linux-arm64
+  - pkg:npm/@img/sharp-libvips-linux-ppc64
+  - pkg:npm/@img/sharp-libvips-linux-riscv64
+  - pkg:npm/@img/sharp-libvips-linux-s390x
+  - pkg:npm/@img/sharp-libvips-linux-x64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-arm64
+  - pkg:npm/@img/sharp-libvips-linuxmusl-x64
+  - pkg:npm/@img/sharp-wasm32
+  - pkg:npm/@img/sharp-win32-arm64
+  - pkg:npm/@img/sharp-win32-ia32
+  - pkg:npm/@img/sharp-win32-x64
+  - pkg:npm/caniuse-lite

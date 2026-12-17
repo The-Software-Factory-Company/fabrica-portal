@@ -124,7 +124,7 @@ export async function selectRequest(db: Kysely<Database>, id: string) {
     .executeTakeFirst();
   if (!request) return undefined;
   const [messages, descriptions, deliveries, cost] = await Promise.all([
-    db.selectFrom("messages").selectAll().where("request_id", "=", id).orderBy("created_at").execute(),
+    db.selectFrom("messages").selectAll().where("request_id", "=", id).orderBy("created_at").orderBy("id").execute(),
     db.selectFrom("descriptions").selectAll().where("request_id", "=", id).orderBy("created_at").execute(),
     db.selectFrom("deliveries").selectAll().where("request_id", "=", id).orderBy("created_at").execute(),
     db
@@ -134,4 +134,15 @@ export async function selectRequest(db: Kysely<Database>, id: string) {
       .executeTakeFirstOrThrow(),
   ]);
   return { ...request, messages, descriptions, deliveries, totalCostUsd: cost.total_usd };
+}
+
+/** Conversations paused at their spending cap, for the owner to review (ADR-089). */
+export async function selectPausedRequests(db: Kysely<Database>) {
+  return db
+    .selectFrom("requests")
+    .innerJoin("projects", "projects.id", "requests.project_id")
+    .select(["requests.id", "requests.title", "requests.analysis_paused_at", "projects.name as project_name"])
+    .where("requests.analysis_paused_at", "is not", null)
+    .orderBy("requests.analysis_paused_at")
+    .execute();
 }

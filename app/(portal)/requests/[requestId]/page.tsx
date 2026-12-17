@@ -1,12 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getRequest } from "@/lib/data/portal.ts";
-import { formatDate, REQUEST_KIND_LABELS, REQUEST_STATUS_LABELS } from "@/lib/labels.ts";
+import {
+  DESCRIPTION_STATUS_LABELS,
+  formatDate,
+  MESSAGE_AUTHOR_LABELS,
+  REQUEST_KIND_LABELS,
+  REQUEST_STATUS_LABELS,
+} from "@/lib/labels.ts";
+import { DecisionForms, MessageForm, RetryForm } from "../../forms.tsx";
 
 export default async function RequestPage({ params }: PageProps<"/requests/[requestId]">) {
   const { requestId } = await params;
   const request = await getRequest(requestId);
   if (!request) notFound();
+  const open = request.status === "submitted" || request.status === "in_analysis";
+  const lastMessage = request.messages.at(-1);
+  // The analyst owes an answer when the last word is the client's or the owner's.
+  const unanswered = request.status === "in_analysis" && lastMessage !== undefined && lastMessage.author !== "analyst";
+  const draft = request.descriptions.find((description) => description.status === "draft");
   return (
     <main>
       <p>
@@ -24,15 +36,34 @@ export default async function RequestPage({ params }: PageProps<"/requests/[requ
       <section className="card">
         <h2>Conversación</h2>
         {request.messages.length === 0 ? (
-          <p className="muted">El analista llegará en M3.</p>
+          <p className="muted">
+            Cuéntale al analista lo que necesitas; te hará preguntas antes de proponer una descripción.
+          </p>
         ) : (
           <ul className="list">
             {request.messages.map((message) => (
-              <li key={message.id}>
-                <strong>{message.author === "client" ? "Cliente" : "Analista"}:</strong> {message.content}
+              <li key={message.id} style={{ whiteSpace: "pre-wrap" }}>
+                <strong>{MESSAGE_AUTHOR_LABELS[message.author]}:</strong> {message.content}
               </li>
             ))}
           </ul>
+        )}
+        {request.analysis_paused_at ? (
+          <p className="error">
+            La conversación está en pausa: la siguiente respuesta del analista superaría el tope de gasto de esta
+            conversación. El propietario lo revisará.
+          </p>
+        ) : (
+          unanswered && (
+            <>
+              <p className="muted">El analista no ha respondido al último mensaje.</p>
+              <RetryForm requestId={request.id} />
+            </>
+          )
+        )}
+        {open && !request.analysis_paused_at && !unanswered && <MessageForm requestId={request.id} />}
+        {request.status === "awaiting_approval" && (
+          <p className="muted">La conversación sigue cuando el propietario decide sobre la descripción.</p>
         )}
       </section>
 
@@ -41,17 +72,24 @@ export default async function RequestPage({ params }: PageProps<"/requests/[requ
         {request.descriptions.length === 0 ? (
           <p className="muted">Sin descripción todavía.</p>
         ) : (
-          request.descriptions.map((description) => (
-            <div key={description.id}>
+          request.descriptions.toReversed().map((description) => (
+            <div key={description.id} className="stack">
               <p>
+                <span className="badge">{DESCRIPTION_STATUS_LABELS[description.status]}</span>{" "}
+                <span className="muted">{formatDate(description.created_at)}</span>
+              </p>
+              <p style={{ whiteSpace: "pre-wrap" }}>
                 <strong>Qué se hará:</strong> {description.scope}
               </p>
-              <p>
+              <p style={{ whiteSpace: "pre-wrap" }}>
                 <strong>Qué queda fuera:</strong> {description.out_of_scope}
               </p>
-              <p>
+              <p style={{ whiteSpace: "pre-wrap" }}>
                 <strong>Cómo se acepta:</strong> {description.acceptance_criteria}
               </p>
+              {description.id === draft?.id && request.status === "awaiting_approval" && (
+                <DecisionForms requestId={request.id} descriptionId={description.id} />
+              )}
             </div>
           ))
         )}

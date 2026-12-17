@@ -15,6 +15,17 @@
     "account": "fabrica",
     "github_token": "fabrica-github-token"
   },
+  "analyst": {
+    "provider": "simulated",
+    "model": "claude-sonnet-5-5",
+    "effort": "low",
+    "max_output_tokens": 4096,
+    "conversation_cap_usd": 0.5,
+    "prices_usd_per_million_tokens": {
+      "claude-sonnet-5-5": { "input": 2, "output": 10, "cache_write": 2.5, "cache_read": 0.1 },
+      "simulated": { "input": 2, "output": 10, "cache_write": 2.5, "cache_read": 0.1 }
+    }
+  },
   "local": {
     "postgresql": "postgresql@18",
     "podman_test_image": "docker.io/library/alpine:3.22"

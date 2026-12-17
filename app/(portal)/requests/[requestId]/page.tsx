@@ -42,8 +42,10 @@ export default async function RequestPage({ params }: PageProps<"/requests/[requ
         ) : (
           <ul className="list">
             {request.messages.map((message) => (
-              <li key={message.id} style={{ whiteSpace: "pre-wrap" }}>
-                <strong>{MESSAGE_AUTHOR_LABELS[message.author]}:</strong> {message.content}
+              <li key={message.id}>
+                <strong>{MESSAGE_AUTHOR_LABELS[message.author]}</strong>{" "}
+                <span className="muted">· {formatDate(message.created_at)}</span>
+                <div style={{ whiteSpace: "pre-wrap" }}>{message.content}</div>
               </li>
             ))}
           </ul>

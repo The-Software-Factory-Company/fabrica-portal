@@ -52,7 +52,7 @@ describe("the analyst's conversation through the portal", () => {
     await post("comment", { comment: "Falta el envío a domicilio" });
     expect(await requestStatus()).toBe("in_analysis");
     html = await (await fetch(`${baseUrl}${path}`, { headers: { cookie } })).text();
-    expect(html).toMatch(/<strong>Propietario(<!-- -->)?:<\/strong>/);
+    expect(html).toContain("<strong>Propietario</strong>");
     expect(html).toContain("Falta el envío a domicilio");
     expect(html).toContain("Devuelta");
 

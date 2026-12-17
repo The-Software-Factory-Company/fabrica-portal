@@ -113,7 +113,7 @@ export function DecisionForms({ requestId, descriptionId }: { requestId: string;
   const [approveState, approveAction, approving] = useActionState<FormState, FormData>(approve, undefined);
   const [returnState, returnAction, returning] = useActionState<FormState, FormData>(giveBack, undefined);
   return (
-    <div className="stack">
+    <div className="decision">
       <form action={approveAction}>
         <input type="hidden" name="requestId" value={requestId} />
         <input type="hidden" name="descriptionId" value={descriptionId} />
@@ -130,7 +130,7 @@ export function DecisionForms({ requestId, descriptionId }: { requestId: string;
           <textarea name="comment" rows={3} required maxLength={10000} />
           <FieldError message={returnState?.errors?.comment} />
         </label>
-        <button type="submit" disabled={approving || returning}>
+        <button type="submit" className="secondary" disabled={approving || returning}>
           {returning ? "Devolviendo…" : "Devolver"}
         </button>
       </form>

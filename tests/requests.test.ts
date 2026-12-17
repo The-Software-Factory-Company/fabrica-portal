@@ -144,6 +144,6 @@ describe("requests (C2: the three kinds)", () => {
         { request_id: request.id, agent: "builder", model: "m", input_tokens: 10, output_tokens: 5, cost_usd: 1.5 },
       ])
       .execute();
-    expect((await selectRequest(db, request.id))?.totalCostUsd).toBe("1.5125");
+    expect((await selectRequest(db, request.id))?.totalCostUsd).toBe("1.512500");
   });
 });

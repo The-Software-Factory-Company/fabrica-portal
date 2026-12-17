@@ -1,5 +1,5 @@
 // Texts shown to the user for internal values (ADR-050: the interface is in Spanish).
-import type { RequestKind, RequestStatus } from "./db/schema.ts";
+import type { DescriptionStatus, MessageAuthor, RequestKind, RequestStatus } from "./db/schema.ts";
 
 export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
   new_project: "Proyecto nuevo",
@@ -17,6 +17,18 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   accepted: "Aceptada",
   returned: "Devuelta",
   cancelled: "Cancelada",
+};
+
+export const MESSAGE_AUTHOR_LABELS: Record<MessageAuthor, string> = {
+  client: "Cliente",
+  analyst: "Analista",
+  owner: "Propietario",
+};
+
+export const DESCRIPTION_STATUS_LABELS: Record<DescriptionStatus, string> = {
+  draft: "Pendiente de aprobación",
+  approved: "Aprobada",
+  returned: "Devuelta",
 };
 
 const dateFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });

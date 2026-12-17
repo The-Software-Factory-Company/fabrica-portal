@@ -277,6 +277,9 @@ export class Environments {
         `PGPASSWORD=${dbPassword}`,
         "-e",
         "NODE_ENV=production",
+        // The previews always use the simulated analyst: no key enters a container (ADR-088).
+        "-e",
+        "ANALYST_PROVIDER=simulated",
         n.image,
       ]);
       await this.podman.run([

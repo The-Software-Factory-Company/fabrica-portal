@@ -107,6 +107,22 @@ button.link {
   padding: 0;
 }
 
+/* A second action next to the main one, so the two do not look alike. */
+button.secondary {
+  background: none;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The owner's decision on a description: set apart from the description above it. */
+.decision {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
 button:disabled {
   opacity: 0.6;
 }

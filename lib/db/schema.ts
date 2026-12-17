@@ -53,16 +53,24 @@ export interface RequestsTable {
   title: string;
   body: Generated<string>;
   status: Generated<RequestStatus>;
+  /** Set when the next call to the analyst would go over the conversation's cap (ADR-089). */
+  analysis_paused_at: Generated<Date | null>;
   created_at: CreatedAt;
 }
+
+export const MESSAGE_AUTHORS = ["client", "analyst", "owner"] as const;
+/** The owner writes in the conversation only when returning a description (ADR-091). */
+export type MessageAuthor = (typeof MESSAGE_AUTHORS)[number];
 
 export interface MessagesTable {
   id: Generated<string>;
   request_id: string;
-  author: "client" | "analyst";
+  author: MessageAuthor;
   content: string;
   created_at: CreatedAt;
 }
+
+export type DescriptionStatus = "draft" | "approved" | "returned";
 
 export interface DescriptionsTable {
   id: Generated<string>;
@@ -70,7 +78,7 @@ export interface DescriptionsTable {
   scope: string;
   out_of_scope: string;
   acceptance_criteria: string;
-  status: Generated<"draft" | "approved" | "returned">;
+  status: Generated<DescriptionStatus>;
   reviewed_by: string | null;
   reviewed_at: Date | null;
   created_at: CreatedAt;
@@ -96,6 +104,8 @@ export interface CostsTable {
   model: string;
   input_tokens: number;
   output_tokens: number;
+  cache_read_input_tokens: Generated<number>;
+  cache_creation_input_tokens: Generated<number>;
   cost_usd: Numeric;
   created_at: CreatedAt;
 }
@@ -114,3 +124,5 @@ export interface Database {
 export type Project = Selectable<ProjectsTable>;
 export type Request = Selectable<RequestsTable>;
 export type NewRequest = Insertable<RequestsTable>;
+export type Message = Selectable<MessagesTable>;
+export type Description = Selectable<DescriptionsTable>;

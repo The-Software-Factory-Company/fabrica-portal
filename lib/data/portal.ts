@@ -3,7 +3,13 @@
 import "server-only";
 import { verifySession } from "../auth/session.ts";
 import { getDb } from "../db/client.ts";
-import { selectProject, selectProjects, selectRequest, selectRequestsByProject } from "./repository.ts";
+import {
+  selectPausedRequests,
+  selectProject,
+  selectProjects,
+  selectRequest,
+  selectRequestsByProject,
+} from "./repository.ts";
 
 export async function listProjects() {
   await verifySession();
@@ -23,4 +29,9 @@ export async function listRequests(projectId: string) {
 export async function getRequest(id: string) {
   await verifySession();
   return selectRequest(getDb(), id);
+}
+
+export async function listPausedRequests() {
+  await verifySession();
+  return selectPausedRequests(getDb());
 }
